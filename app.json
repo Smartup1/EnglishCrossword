@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "English Crossword",
+    "slug": "english-crossword",
+    "owner": "henrquegomes",
+    "icon": "./assets/icon-1024.png",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "englishcrossword",
+    "userInterfaceStyle": "dark",
+    "extra": {
+      "eas": {
+        "projectId": "9855b1a1-e8c6-459c-a5e6-dde8a5efb8ef"
+      }
+    },
+    "android": {
+      "package": "com.smartup1.englishcrossword",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#14213d"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-video",
+      "expo-asset",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36
+          }
+        }
+      ],
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
