@@ -420,3 +420,13 @@ O objetivo não é criar apenas mais um jogo de palavras cruzadas, e sim uma **p
 4. `npm install` e gere um novo build (as variáveis EXPO_PUBLIC_* entram no build).
 
 Sem essas variáveis o app funciona só local, como antes. Importante: XP e moedas ainda são calculados no aparelho, então a nuvem é backup/sincronização entre aparelhos, não proteção contra trapaça (ver *Segurança e moedas*).
+
+
+## Login por e-mail (Supabase)
+
+A tela de login tem "Entrar", "Criar conta", código de confirmação por e-mail e "Esqueci minha senha".
+No Supabase:
+
+1. **Authentication > Sign In / Providers > Email**: deixe ativo. Com **Confirm email** ligado, o cadastro pede o código; desligado, a conta já entra direto.
+2. **Authentication > Email Templates**: nos modelos **Confirm signup** e **Reset password**, inclua o código no corpo do e-mail com `{{ .Token }}` (por exemplo: `Seu código: {{ .Token }}`). O app usa esse código, não o link.
+3. Em produção, configure um SMTP próprio em **Project Settings > Authentication > SMTP**: o e-mail padrão do Supabase tem limite baixo de envios por hora.

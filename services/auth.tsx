@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 
-export type AuthProvider = "google";
+export type AuthProvider = "google" | "email";
 
 export type AuthProfile = {
   id: string;

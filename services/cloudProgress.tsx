@@ -6,7 +6,9 @@ import {
   saveProgressLocal,
   setProgressSavedListener,
 } from "./progressStorage";
-import { supabase } from "./supabase";
+import type { User } from "@supabase/supabase-js";
+import { AuthProfile } from "./auth";
+import { supabase, supabaseConfigured } from "./supabase";
 
 /**
  * Sincroniza o PlayerProgress com o Supabase (tabela player_progress).
@@ -130,4 +132,86 @@ export async function signInCloud(idToken: string | undefined): Promise<boolean>
     return false;
   }
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// Login por e-mail e senha (Supabase Auth). Cadastro e recuperação de senha usam
+// um código de 6 dígitos enviado por e-mail, que é digitado no próprio app.
+// ---------------------------------------------------------------------------
+
+export const emailAuthAvailable = supabaseConfigured;
+
+function friendlyAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("invalid login credentials")) return "E-mail ou senha incorretos.";
+  if (m.includes("email not confirmed")) return "Confirme seu e-mail antes de entrar.";
+  if (m.includes("already registered") || m.includes("already been registered")) return "Este e-mail já tem cadastro. Tente entrar.";
+  if (m.includes("rate limit") || m.includes("too many") || m.includes("seconds")) return "Muitas tentativas. Aguarde um pouco e tente de novo.";
+  if (m.includes("expired") || m.includes("invalid")) return "Código inválido ou expirado.";
+  if (m.includes("password") && (m.includes("least") || m.includes("weak") || m.includes("short"))) return "Senha muito fraca. Use pelo menos 8 caracteres.";
+  if (m.includes("same password") || m.includes("different from the old")) return "A nova senha precisa ser diferente da atual.";
+  if (m.includes("network") || m.includes("fetch")) return "Sem conexão. Verifique a internet e tente de novo.";
+  return "Não foi possível concluir agora. Tente novamente.";
+}
+
+function requireSupabase() {
+  if (!supabase) throw new Error("Login por e-mail indisponível neste build.");
+  return supabase;
+}
+
+function profileFromUser(user: User, fallbackName?: string): AuthProfile {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const email = user.email ?? undefined;
+  return {
+    id: user.id,
+    name: String(meta.name ?? fallbackName ?? email?.split("@")[0] ?? "Jogador"),
+    email,
+    provider: "email",
+  };
+}
+
+export async function emailSignIn(email: string, password: string): Promise<AuthProfile> {
+  const client = requireSupabase();
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error || !data.user) throw new Error(friendlyAuthError(error?.message ?? ""));
+  return profileFromUser(data.user);
+}
+
+/** Devolve o perfil se já entrou (confirmação de e-mail desligada) ou null se falta confirmar o código. */
+export async function emailSignUp(name: string, email: string, password: string): Promise<AuthProfile | null> {
+  const client = requireSupabase();
+  const { data, error } = await client.auth.signUp({ email, password, options: { data: { name } } });
+  if (error) throw new Error(friendlyAuthError(error.message));
+  // E-mail já cadastrado e confirmado: o Supabase responde sem erro, mas sem identidades.
+  if (data.user && (data.user.identities?.length ?? 0) === 0) throw new Error(friendlyAuthError("already registered"));
+  if (data.session && data.user) return profileFromUser(data.user, name);
+  return null;
+}
+
+export async function emailVerifySignup(email: string, code: string): Promise<AuthProfile> {
+  const client = requireSupabase();
+  const { data, error } = await client.auth.verifyOtp({ email, token: code, type: "signup" });
+  if (error || !data.user) throw new Error(friendlyAuthError(error?.message ?? "invalid"));
+  return profileFromUser(data.user);
+}
+
+export async function emailResendSignup(email: string): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.auth.resend({ type: "signup", email });
+  if (error) throw new Error(friendlyAuthError(error.message));
+}
+
+export async function emailRequestReset(email: string): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.auth.resetPasswordForEmail(email);
+  if (error) throw new Error(friendlyAuthError(error.message));
+}
+
+export async function emailConfirmReset(email: string, code: string, newPassword: string): Promise<AuthProfile> {
+  const client = requireSupabase();
+  const verified = await client.auth.verifyOtp({ email, token: code, type: "recovery" });
+  if (verified.error || !verified.data.user) throw new Error(friendlyAuthError(verified.error?.message ?? "invalid"));
+  const updated = await client.auth.updateUser({ password: newPassword });
+  if (updated.error) throw new Error(friendlyAuthError(updated.error.message));
+  return profileFromUser(verified.data.user);
 }
